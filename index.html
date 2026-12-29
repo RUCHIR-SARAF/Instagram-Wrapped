@@ -28,7 +28,16 @@ canvas{width:100%;border-radius:24px}
 </style></head><body><main>
 <h1>Your year,<br>through glass.</h1>
 <p>Drop your Instagram JSON export. Your file is read on your device; only the totals noted below are saved. Not affiliated with Meta.</p>
-<label id="drop" class="glass"><b>Choose or drop your ZIP file(s)</b><br><small id="status">Export format must be JSON</small><input id="file" type="file" accept=".zip" multiple hidden></label>
+<div class="glass" style="margin-top:28px">
+<b>How to get your Instagram data</b>
+<ol style="padding-left:20px;line-height:1.8">
+<li>In Instagram, open <b>Settings → Accounts Center</b>.</li>
+<li>Tap <b>Your information and permissions → Export your information → Create export</b>.</li>
+<li>Choose your profile, then <b>Export to device</b>.</li>
+<li>Set the date range to <b>Last year</b>, format to <b>JSON</b> and media quality to <b>Low</b>.</li>
+<li>When Instagram notifies you, download the ZIP and upload it below. Don't unzip it.</li>
+</ol>
+</div><label id="drop" class="glass"><b>Choose or drop your ZIP file(s)</b><br><small id="status">Export format must be JSON</small><input id="file" type="file" accept=".zip" multiple hidden></label>
 <div id="controls" hidden><select id="year"></select><button id="hide">Hide names</button><p><small></small></p><p id="save"></p></div>
 <div id="out"></div></main>
 <script>
