@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Year in Glass</title>
+<script src="https://cdn.jsdelivr.net/npm/@zip.js/zip.js@2.7.45/dist/zip-full.min.js"></script>
+<style>
+:root{--ink:#fff;--bg:#150b1f;--o:#ff8a1f;--p:#ff3d6e;--v:#8b4dff}
+*{box-sizing:border-box;margin:0}
+body{font:16px -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;padding:24px}
+body:before{content:"";position:fixed;inset:-20%;z-index:-2;background:radial-gradient(40% 30% at 25% 35%,var(--o),transparent),radial-gradient(40% 35% at 75% 25%,var(--p),transparent),radial-gradient(45% 40% at 70% 80%,#0b4a8b,transparent),radial-gradient(35% 30% at 20% 85%,var(--v),transparent);animation:drift 14s ease-in-out infinite alternate}
+body:after{content:"";position:fixed;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,#0006 0,transparent 9px,#fff1 13px,#0006 14px)}
+@keyframes drift{to{transform:translate(6%,-5%) rotate(8deg) scale(1.08)}}
+main{max-width:960px;margin:auto}h1{font-size:clamp(3rem,11vw,7rem);letter-spacing:-.05em;line-height:.95;margin:8vh 0 16px}
+h2{margin:40px 0 12px}
+.glass{background:#ffffff1c;border:1px solid #fff4;border-radius:28px;padding:22px;backdrop-filter:blur(24px) saturate(1.4);-webkit-backdrop-filter:blur(24px) saturate(1.4)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.num{font-size:2.8rem;font-weight:800;letter-spacing:-.04em}
+#drop{display:block;text-align:center;padding:48px 20px;margin-top:28px;cursor:pointer;transition:transform .5s cubic-bezier(.2,1.6,.4,1)}
+#drop:hover,#drop.over{transform:scale(1.03)}
+button,select{font:inherit;font-weight:700;border:0;border-radius:99px;padding:12px 20px;background:#fff;color:#150b1f;cursor:pointer;margin:6px 6px 0 0}
+.r{opacity:0;transform:translateY(50px) scale(.94);filter:blur(10px);transition:1s cubic-bezier(.16,1,.3,1)}.r.in{opacity:1;transform:none;filter:none}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0 4px}
+.bars{display:flex;gap:6px;height:260px}.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;min-width:0;font-size:clamp(9px,1.6vw,13px);font-weight:700}
+.col i{width:100%;min-height:4px;background:linear-gradient(#ffd36b,var(--o),var(--p));border-radius:10px;box-shadow:0 0 16px #ff6a4d88;transform-origin:bottom;transform:scaleY(0);transition:transform 1.1s cubic-bezier(.16,1,.3,1)}.in .col i,.in .track b{transform:none}
+.col.best i{background:linear-gradient(#fff,#ffd36b,var(--o));box-shadow:0 0 28px #ffb347}
+.grid .glass,.bars{background:linear-gradient(160deg,#2a1845f2,#140a24f2);border:1px solid #ffffff55;box-shadow:0 18px 40px #000a,inset 0 1px #fff4}
+.grid .glass{border-top:5px solid var(--o)}.grid .num{color:#ffd36b}
+.track{height:8px;background:#fff2;border-radius:9px;margin:2px 0 8px;overflow:hidden}.track b{display:block;height:100%;background:linear-gradient(90deg,var(--o),var(--p));border-radius:9px;transform-origin:left;transform:scaleX(0);transition:transform 1.2s .2s cubic-bezier(.16,1,.3,1)}
+canvas{width:100%;border-radius:24px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>Your year,<br>through glass.</h1>
+<p>Drop your Instagram JSON export. Your file is read on your device; only the totals noted below are saved. Not affiliated with Meta.</p>
+<label id="drop" class="glass"><b>Choose or drop your ZIP file(s)</b><br><small id="status">Export format must be JSON</small><input id="file" type="file" accept=".zip" multiple hidden></label>
+<div id="controls" hidden><select id="year"></select><button id="hide">Hide names</button><p><small></small></p><p id="save"></p></div>
+<div id="out"></div></main>
+<script>
+zip.configure({useWebWorkers:false});
+const $=s=>document.querySelector(s),files={};let hidden=false;
+const WANT=/(messages\/(inbox|message_requests)\/[^/]+\/message_\d+|followers_\d+|following|liked_posts|liked_comments|story_likes|post_comments_\d+|reels_comments|posts_\d+|reels|stories|saved_posts|[^/]*repost[^/]*)\.json$/;
+const fix=(k,v)=>{if(typeof v!="string"||/[^\x00-\xff]/.test(v))return v;try{return new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(v,c=>c.charCodeAt(0)))}catch{return v}};
+async function load(list){try{let skipped=0;for(const k in files)delete files[k];
+for(const f of list){const z=new zip.ZipReader(new zip.BlobReader(f));
+for(const e of await z.getEntries()){if(e.directory||!WANT.test(e.filename)){skipped++;continue}
+$("#status").textContent="Reading "+e.filename.split("/").pop();
+try{files[e.filename]=JSON.parse(await e.getData(new zip.TextWriter()),fix)}catch{}}await z.close()}
+const n=Object.keys(files).length;if(!n)throw Error("No usable JSON found. Request the export in JSON format.");
+$("#status").textContent=`Used ${n} files, ignored ${skipped}`;
+const ys=[...new Set(Object.keys(files).flatMap(k=>k.includes("/messages/")?files[k].messages.map(m=>new Date(m.timestamp_ms).getFullYear()):items(files[k]).map(o=>time(o)&&new Date(time(o)*1000).getFullYear()).filter(Boolean)))].sort().reverse();
+$("#year").innerHTML=ys.map(y=>`<option>${y}</option>`).join("");$("#controls").hidden=false;render();save()}catch(e){$("#status").textContent=e.message}}
+const items=j=>Array.isArray(j)?j:Object.values(j||{}).find(Array.isArray)||[];
+const time=o=>o.timestamp||o.creation_timestamp||o.string_list_data?.[0]?.timestamp||o.string_map_data?.Time?.timestamp||o.media?.[0]?.creation_timestamp;
+const topN=(o,n=5)=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,n);
+function stats(y){const inY=ms=>new Date(ms).getFullYear()==y;
+const pick=re=>Object.keys(files).filter(k=>re.test(k)).flatMap(k=>items(files[k])).filter(o=>time(o)&&inY(time(o)*1000));
+const has=re=>Object.keys(files).some(k=>re.test(k)),count=re=>has(re)?pick(re).length:null;
+const threads={},seen={};for(const k in files){if(!k.includes("/messages/"))continue;const d=k.slice(0,k.lastIndexOf("/")),j=files[k];
+if(!threads[d]){threads[d]={name:j.title,p:j.participants.length,m:[]};j.participants.forEach(p=>seen[p.name]=(seen[p.name]||0)+1)}threads[d].m.push(...j.messages)}
+const me=topN(seen,1)[0]?.[0],dm={},rs={},rr={},em={},months=Array(12).fill(0),hours=Array(24).fill(0);let sent=0,got=0,reelOut=0,reelIn=0,react=0;
+for(const t of Object.values(threads))for(const m of t.m){if(!inY(m.timestamp_ms))continue;const mine=m.sender_name===me,d=new Date(m.timestamp_ms),reel=m.share?.link?.includes("/reel/"),one=t.p==2;
+mine?sent++:got++;months[d.getMonth()]++;if(mine)hours[d.getHours()]++;if(one)dm[t.name]=(dm[t.name]||0)+1;
+if(reel){mine?reelOut++:reelIn++;if(one){const b=mine?rs:rr;b[t.name]=(b[t.name]||0)+1}}
+react+=(m.reactions||[]).filter(r=>r.actor===me).length;
+if(mine)for(const x of (m.content||"").match(/\p{Extended_Pictographic}/gu)||[])em[x]=(em[x]||0)+1}
+const liked={};pick(/story_likes/).forEach(o=>{const u=o.title||o.string_list_data?.[0]?.value;if(u)liked[u]=(liked[u]||0)+1});
+const nums=[["Messages sent",sent],["Messages received",got],["Reels shared in DMs",reelOut],["Reels received",reelIn],["DM reactions given",react],["Followers gained*",count(/followers_\d/)],["New follows*",count(/following\.json/)],["Posts and reels liked",count(/liked_posts/)],["Stories liked",count(/story_likes/)],["Comments",count(/_comments(_\d+)?\.json/)],["Posts",count(/posts_\d/)],["Reels posted",count(/\/reels\.json/)],["Stories posted",count(/stories\.json/)],["Saved",count(/saved_posts/)],["Reposts",count(/repost/)]].filter(a=>a[1]!==null);
+const h=hours.indexOf(Math.max(...hours));if(sent)nums.push(["Your peak hour",h+":00"]);
+return{me,nums,months,lists:[["Top 5 DMs","messages",topN(dm),1],["You send reels to","reels",topN(rs),1],["They send you reels","reels",topN(rr),1],["Stories you like most","likes",topN(liked),1]].filter(l=>l[2].length)}}
+const label=(n,i,person)=>person&&hidden?"Friend "+(i+1):n;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+function render(){const y=$("#year").value,s=stats(y),mx=Math.max(1,...s.months);
+$("#out").innerHTML=`<h2>${y} in numbers</h2><div class="grid">${s.nums.map(([l,v])=>`<div class="glass r"><div class="num" data-v="${v}">${v}</div>${l}</div>`).join("")}</div>
+<p><small>*Counts only accounts still on your list.</small></p><h2>Messages by month</h2><div class="glass r bars">${s.months.map((v,i)=>`<div class="col${v&&v==mx?" best":""}"><span>${v>=1000?(v/1000).toFixed(1)+"k":v}</span><i style="height:${v/mx*75}%"></i>${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[i]}</div>`).join("")}</div>
+<h2>Your favourites</h2><div class="grid">${s.lists.map(([t,u,a,p])=>`<div class="glass r"><h3>${t}</h3>${a.map(([n,v],i)=>`<div class="row"><span>${i+1}. ${esc(label(n,i,p))}</span><b>${v.toLocaleString()}</b></div><div class="track"><b style="width:${v/a[0][1]*100}%"></b></div>`).join("")}<small>${u}</small></div>`).join("")}</div>
+<h2>Story cards</h2><div class="grid" id="cards"></div>`;
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add("in");io.unobserve(e.target);const n=e.target.querySelector("[data-v]");if(n&&+n.dataset.v){const t0=performance.now(),end=+n.dataset.v,step=t=>{const k=Math.min(1,(t-t0)/1400);n.textContent=Math.round(end*(1-(1-k)**4)).toLocaleString();if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}}));
+document.querySelectorAll(".r").forEach(e=>io.observe(e));
+card(y,"My year in numbers",s.nums.slice(0,6));s.lists.forEach(([t,u,a,p])=>card(y,t,a.map(([n,v],i)=>[label(n,i,p),v])))}
+function card(y,title,rows){const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");
+x.fillStyle="#150b1f";x.fillRect(0,0,1080,1920);
+for(const[cx,cy,col]of[[150,500,"#ff8a1f"],[950,350,"#ff3d6e"],[850,1550,"#0b4a8b"],[120,1700,"#8b4dff"]]){const g=x.createRadialGradient(cx,cy,0,cx,cy,800);g.addColorStop(0,col);g.addColorStop(1,col+"00");x.fillStyle=g;x.fillRect(0,0,1080,1920)}
+for(let i=0;i<1080;i+=30){const g=x.createLinearGradient(i,0,i+30,0);g.addColorStop(0,"#0005");g.addColorStop(.8,"#fff2");g.addColorStop(1,"#0005");x.fillStyle=g;x.fillRect(i,0,30,1920)}
+x.fillStyle="#ffffff26";x.strokeStyle="#fff6";x.lineWidth=3;x.beginPath();x.roundRect(70,240,940,1440,60);x.fill();x.stroke();
+x.fillStyle="#fff";x.font="800 64px system-ui";x.fillText(title,130,380,820);x.font="500 40px system-ui";x.fillText(y,130,450);
+rows.forEach(([l,v],i)=>{const Y=600+i*180;x.font="800 80px system-ui";x.textAlign="right";x.fillText(v.toLocaleString(),950,Y+60,300);x.textAlign="left";x.font="600 42px system-ui";x.fillText(l,130,Y+50,500)});
+const w=document.createElement("div"),b=document.createElement("button");b.textContent="Save / share";
+b.onclick=()=>c.toBlob(async bl=>{const f=new File([bl],title.replace(/\W+/g,"-")+".png",{type:"image/png"});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name=="AbortError")return}}const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download=f.name;a.click()});
+w.append(c,b);$("#cards").append(w)}
+$("#file").onchange=e=>load([...e.target.files]);
+const d=$("#drop");d.ondragover=e=>{e.preventDefault();d.classList.add("over")};d.ondragleave=()=>d.classList.remove("over");d.ondrop=e=>{e.preventDefault();d.classList.remove("over");load([...e.dataTransfer.files])};
+const DB_URL="https://onvghmvyvwozetbwbbfj.supabase.co",DB_KEY="sb_publishable_sJZ1xI6FMalLvQrzXSyR_w_u2C5sJzK";
+async function save(){const note=$("#save");
+if(!DB_URL||!DB_KEY){note.textContent="Database not connected: add DB_URL and DB_KEY.";return}
+const y=+$("#year").value,q=stats(y),dm=q.lists.find(l=>l[0]=="Top 5 DMs"),top5=dm?dm[2].map(([name,messages])=>({name,messages})):[];
+try{const r=await fetch(DB_URL+"/rest/v1/wraps",{method:"POST",headers:{apikey:DB_KEY,"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({name:q.me,year:y,total_dms:q.nums[0][1]+q.nums[1][1],top5,top5_counts:top5.map(t=>t.messages)})});
+note.textContent=r.ok?"Uploaded":"Upload failed: "+r.status+" "+await r.text()}catch(e){note.textContent="Save failed: "+e.message}}
+$("#year").onchange=render;$("#hide").onclick=e=>{hidden=!hidden;e.target.textContent=hidden?"Show names":"Hide names";render()};
+</script></body></html>
